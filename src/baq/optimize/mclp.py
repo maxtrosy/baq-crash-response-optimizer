@@ -20,6 +20,8 @@ class MCLPResult:
 
     sites: list[int]
     objective: float
+    weighted_total: float
+    coverage_share: float
     lp_bound: float
     integrality_gap: float
     solve_seconds: float
@@ -37,6 +39,8 @@ class ShiftResult:
 
     sites_by_block: dict[str, list[int]]
     objective: float
+    weighted_total: float
+    coverage_share: float
     lp_bound: float
     integrality_gap: float
     solve_seconds: float
@@ -123,9 +127,12 @@ def solve_shift_mclp(travel_by_block: dict[str, FloatArray],
     moves = sum(len(set(sites_by_block[a]) ^ set(sites_by_block[b])) // 2
                 for a, b in zip(blocks, blocks[1:]))
     objective = float(-solved.fun)
+    weighted_total = float(sum(np.asarray(weights_by_block[b], dtype=float).sum() for b in blocks))
     bound = float(-relaxed.fun)
     gap = max(0.0, bound - objective) / max(abs(objective), 1e-12)
-    return ShiftResult(sites_by_block, objective, bound, gap, elapsed, moves,
+    return ShiftResult(sites_by_block, objective, weighted_total,
+                       objective / weighted_total if weighted_total > 0 else 0.0,
+                       bound, gap, elapsed, moves,
                        bool(solved.status == 0))
 
 
@@ -167,9 +174,12 @@ def solve_mclp(travel_minutes: FloatArray, weights: FloatArray, p: int, t: float
     sites = np.flatnonzero(solved.x[:n_sites] > 0.5).tolist()
     covered = (travel[:, sites] <= t).any(axis=1).tolist() if sites else [False] * n_demand
     objective = float(-solved.fun)
+    weighted_total = float(weight.sum())
     bound = float(-lp.fun)
     gap = max(0.0, bound - objective) / max(abs(objective), 1e-12)
-    return MCLPResult(sites, objective, bound, gap, elapsed, covered,
+    return MCLPResult(sites, objective, weighted_total,
+                      objective / weighted_total if weighted_total > 0 else 0.0,
+                      bound, gap, elapsed, covered,
                       bool(solved.status == 0))
 
 

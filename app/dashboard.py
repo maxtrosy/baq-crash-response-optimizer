@@ -44,7 +44,7 @@ if result_path.exists():
         st.line_chart(block_results.set_index("p")["objective"])
         chosen = st.selectbox("Sites for p", block_results.p.astype(int).tolist())
         row = block_results[block_results.p == chosen].iloc[0]
-        st.write(f"Weighted demand covered: {row.objective:,.1f}; LP bound: {row.lp_bound:,.1f}; gap: {row.integrality_gap:.2%}")
+        st.write(f"Weighted demand covered: {row.objective:,.1f} ({row.coverage_share:.1%}); LP bound: {row.lp_bound:,.1f}; gap: {row.integrality_gap:.2%}")
         candidates = pd.DataFrame(results.get("_candidate_sites", []))
         if not candidates.empty:
             selected = candidates[candidates.site.isin(row.sites)].copy()
