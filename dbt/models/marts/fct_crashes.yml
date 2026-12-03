@@ -1,0 +1,10 @@
+version: 2
+sources:
+  - name: raw
+    schema: public
+    tables:
+      - name: raw_crashes
+        freshness:
+          warn_after: {count: 45, period: day}
+          error_after: {count: 90, period: day}
+        loaded_at_field: loaded_at

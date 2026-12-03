@@ -1,0 +1,13 @@
+name: baq
+version: "1.0.0"
+config-version: 2
+profile: baq
+model-paths: [models]
+test-paths: [tests]
+vars:
+  geocode_min_share: 0.30
+models:
+  baq:
+    staging: {+materialized: view}
+    intermediate: {+materialized: view}
+    marts: {+materialized: table}

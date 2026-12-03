@@ -1,0 +1,21 @@
+version: 2
+models:
+  - name: fct_crashes
+    columns:
+      - name: crash_id
+        tests: [not_null, unique]
+      - name: severity
+        tests:
+          - accepted_values:
+              values: ['fatal', 'injury', 'damage_only', 'unknown']
+    tests:
+      - geocoded_share_above_threshold:
+          threshold: "{{ var('geocode_min_share', 0.30) }}"
+  - name: dim_intersection
+    columns:
+      - name: intersection_id
+        tests: [not_null, unique]
+  - name: agg_risk_by_intersection_timeblock
+    columns:
+      - name: severity_weighted_crashes
+        tests: [not_null]

@@ -1,0 +1,12 @@
+baq:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      host: localhost
+      user: baq
+      password: baq
+      port: 5432
+      dbname: baq
+      schema: analytics
+      threads: 4
