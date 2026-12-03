@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: baq
+      POSTGRES_USER: baq
+      POSTGRES_PASSWORD: baq
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U baq -d baq"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes: ["postgres_data:/var/lib/postgresql/data"]
+  airflow:
+    image: apache/airflow:2.10.3
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://baq:baq@db:5432/baq
+      AIRFLOW__CORE__FERNET_KEY: ""
+      DATABASE_URL: postgresql+psycopg://baq:baq@db:5432/baq
+      _PIP_ADDITIONAL_REQUIREMENTS: "httpx sqlalchemy psycopg[binary] pydantic-settings typer structlog"
+    command: bash -c "airflow db migrate && (airflow users create --username admin --password admin --firstname Admin --lastname User --role Admin --email admin@example.com || true) && airflow scheduler & airflow webserver"
+    ports: ["8080:8080"]
+    volumes: ["./dags:/opt/airflow/dags", "./src:/opt/airflow/src"]
+  dashboard:
+    build: .
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgresql+psycopg://baq:baq@db:5432/baq
+    ports: ["8501:8501"]
+    volumes: ["./data:/workspace/data"]
+volumes:
+  postgres_data:
