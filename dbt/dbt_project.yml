@@ -5,7 +5,7 @@ profile: baq
 model-paths: [models]
 test-paths: [tests]
 vars:
-  geocode_min_share: 0.30
+  geocode_min_share: 0.75
 models:
   baq:
     staging: {+materialized: view}

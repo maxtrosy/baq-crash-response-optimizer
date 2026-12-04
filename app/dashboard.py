@@ -33,7 +33,7 @@ with right:
     st.metric("Rows loaded", f"{len(data):,}")
     st.metric("Geocoding share", f"{data.latitude.notna().mean():.1%}")
     st.metric("Last refresh", datetime.fromtimestamp(data_path.stat().st_mtime).strftime("%Y-%m-%d %H:%M"))
-    st.caption("Road-level OSM matches are approximate and are not exact crash coordinates.")
+    st.caption("Points are OSM intersections of the two named roads, not exact crash coordinates.")
 
 if result_path.exists():
     import json

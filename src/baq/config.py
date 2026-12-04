@@ -13,6 +13,6 @@ class Settings(BaseSettings):
     fatal_weight: float = 10.0
     injury_weight: float = 3.0
     damage_weight: float = 1.0
-    geocode_min_share: float = 0.30
+    geocode_min_share: float = 0.75
     osm_place: str = "Barranquilla, Atlantico, Colombia"
 

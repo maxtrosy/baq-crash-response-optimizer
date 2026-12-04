@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import typer
 from sqlalchemy import text
@@ -36,14 +36,15 @@ def transform() -> None:
     engine = get_engine(config)
     with engine.connect() as conn:
         source_rows = conn.execute(text("SELECT record_hash, payload FROM raw_crashes ORDER BY fecha_accidente")).all()
-    records = [{**normalize_record(value, config), "record_hash": record_hash}
+    records = [{**normalize_record(cast(dict[str, Any], value), config), "record_hash": record_hash}
                for record_hash, value in source_rows]
     frame = pd.DataFrame(records)
     Path("data/processed").mkdir(parents=True, exist_ok=True)
     addresses = frame["address"].dropna().unique().tolist()
     geo = geocode_addresses(addresses, config.osm_place).set_index("address")
     frame = frame.join(geo, on="address", rsuffix="_geo")
-    frame["intersection_id"] = frame["address"].fillna("unknown").str.upper().str.replace(r"\s+", " ", regex=True)
+    frame["intersection_id"] = frame["intersection_key"].fillna(
+        frame["address"].fillna("unknown").str.upper().str.replace(r"\s+", " ", regex=True))
     frame.to_parquet("data/processed/crashes.parquet", index=False)
     cleaned = [{"record_hash": str(row.get("record_hash", "")),
                 "accident_at": row.get("fecha_accidente"), "hour": row.get("hour"),
@@ -73,7 +74,7 @@ def transform() -> None:
 
 
 @app.command()
-def optimize(p: int = 5, threshold: float = 8.0, max_p: int = 20,
+def optimize(p: int = 5, threshold: float = 4.0, max_p: int = 20,
              max_relocations: int = 2) -> None:
     """Build network times and save coverage Pareto solutions."""
     import matplotlib.pyplot as plt
@@ -81,7 +82,7 @@ def optimize(p: int = 5, threshold: float = 8.0, max_p: int = 20,
     import pandas as pd
 
     from baq.network.travel import candidate_nodes, load_drive_graph, travel_time_matrix
-    from baq.optimize.mclp import coverage_pareto, solve_shift_mclp
+    from baq.optimize.mclp import coverage_pareto, solve_mclp, solve_shift_mclp
     from baq.risk.model import estimate_rates
     from baq.validation import evaluate_placements
 
@@ -126,9 +127,10 @@ def optimize(p: int = 5, threshold: float = 8.0, max_p: int = 20,
         all_results[str(block)] = coverage_pareto(times[idx], grouped.loc[idx, "expected_rate"].to_numpy(),
                                                     threshold, min(max_p, len(sites)))
         sensitivity_runs[str(block)] = [
-            {**coverage_pareto(times[idx], weights, minutes, min(p, len(sites)))[-1],
+            {"p": min(p, len(sites)),
+             **solve_mclp(times[idx], weights, min(p, len(sites)), minutes).as_dict(),
              "threshold_minutes": minutes}
-            for minutes in (5, 8, 10, 15)
+            for minutes in (3, 4, 5, 8, 10)
         ]
         sensitivity[str(block)] = {str(run["threshold_minutes"]): float(run["objective"])
                                    for run in sensitivity_runs[str(block)]}
@@ -197,6 +199,15 @@ def optimize(p: int = 5, threshold: float = 8.0, max_p: int = 20,
             "gap": shift_result.integrality_gap, "seconds": shift_result.solve_seconds,
             "sha": sha, "result": json.dumps(shift_result.as_dict())})
     typer.echo(json.dumps({"blocks": len(all_results), "candidate_sites": len(sites), "output": "data/processed/optimization.json"}))
+
+
+
+@app.command()
+def report(threshold: float = 4.0, p: int = 5, block: str = "10-16") -> None:
+    """Write docs/results.md and a site map from the latest optimization output."""
+    from baq.report import write_report
+
+    typer.echo(str(write_report(threshold, p, block)))
 
 
 if __name__ == "__main__":
