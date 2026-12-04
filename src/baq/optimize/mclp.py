@@ -92,8 +92,8 @@ def solve_shift_mclp(travel_by_block: dict[str, FloatArray],
             yi = y_offset + demand_offset + i
             c[yi] = -weight
             rows.append(row); cols.append(yi); vals.append(1.0)
-            for site in np.flatnonzero(travel[i] <= threshold):
-                rows.append(row); cols.append(ti * sites + int(site)); vals.append(-1.0)
+            for hit in np.flatnonzero(travel[i] <= threshold):
+                rows.append(row); cols.append(ti * sites + int(hit)); vals.append(-1.0)
             lower.append(-np.inf); upper.append(0.0); row += 1
         for site in range(sites):
             rows.append(row); cols.append(ti * sites + site); vals.append(1.0)
@@ -114,8 +114,10 @@ def solve_shift_mclp(travel_by_block: dict[str, FloatArray],
     constraints = LinearConstraint(matrix, np.asarray(lower), np.asarray(upper))
     bounds = Bounds(np.zeros(size), np.ones(size))
     started = time.perf_counter()
-    solved = milp(c, integrality=np.ones(size), bounds=bounds, constraints=constraints,
-                  options={"time_limit": 120})
+    integrality = np.ones(size)
+    integrality[x_count:x_count + y_count] = 0  # coverage variables: same argument as MCLP
+    solved = milp(c, integrality=integrality, bounds=bounds, constraints=constraints,
+                  options={"time_limit": 300})
     elapsed = time.perf_counter() - started
     if solved.x is None:
         raise RuntimeError(f"Shift MCLP solver failed: {solved.message}")
@@ -125,7 +127,7 @@ def solve_shift_mclp(travel_by_block: dict[str, FloatArray],
     sites_by_block = {block: np.flatnonzero(solved.x[i * sites:(i + 1) * sites] > 0.5).tolist()
                       for i, block in enumerate(blocks)}
     moves = sum(len(set(sites_by_block[a]) ^ set(sites_by_block[b])) // 2
-                for a, b in zip(blocks, blocks[1:]))
+                for a, b in zip(blocks, blocks[1:], strict=False))
     objective = float(-solved.fun)
     weighted_total = float(sum(np.asarray(weights_by_block[b], dtype=float).sum() for b in blocks))
     bound = float(-relaxed.fun)
@@ -161,7 +163,10 @@ def solve_mclp(travel_minutes: FloatArray, weights: FloatArray, p: int, t: float
     lower = np.r_[np.full(n_demand, -np.inf), p]
     upper = np.r_[np.zeros(n_demand), p]
     started = time.perf_counter()
-    integrality = np.ones(size, dtype=np.uint8)
+    # Only site variables need integrality: with binary x and nonnegative weights,
+    # each coverage variable y_i in [0, 1] is optimal at min(1, sum_j a_ij x_j),
+    # which is 0 or 1, so relaxing y keeps the same optimum and solves much faster.
+    integrality = np.r_[np.ones(n_sites, dtype=np.uint8), np.zeros(n_demand, dtype=np.uint8)]
     solved = milp(c, integrality=integrality, bounds=Bounds(np.zeros(size), np.ones(size)),
                   constraints=LinearConstraint(matrix, lower, upper), options={"time_limit": 120})
     elapsed = time.perf_counter() - started
