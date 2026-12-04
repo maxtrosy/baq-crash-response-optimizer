@@ -65,8 +65,8 @@ def ingest(engine: Engine, settings: Settings | None = None, *, page_size: int =
     initialize(engine)
     headers = {"X-App-Token": config.socrata_app_token} if config.socrata_app_token else {}
     with engine.begin() as conn:
-        audit_id = conn.execute(text("INSERT INTO load_audit DEFAULT VALUES RETURNING id")).scalar_one()
-        last = conn.execute(text("SELECT max(fecha_accidente) FROM raw_crashes")).scalar_one()
+        audit_id: int = conn.execute(text("INSERT INTO load_audit DEFAULT VALUES RETURNING id")).scalar_one()
+        last: object = conn.execute(text("SELECT max(fecha_accidente) FROM raw_crashes")).scalar_one()
     watermark = last.isoformat() if isinstance(last, datetime) else None
     try:
         with httpx.Client(timeout=60, headers=headers) as client:

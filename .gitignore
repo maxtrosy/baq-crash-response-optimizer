@@ -11,6 +11,10 @@ data/processed/*
 !data/processed/.gitkeep
 data/cache/*
 !data/cache/.gitkeep
-docs/img/*.png
-!docs/img/.gitkeep
 *.parquet
+.coverage
+cache/
+*.log
+dbt/target/
+dbt/logs/
+dbt/.user.yml

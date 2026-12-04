@@ -21,5 +21,5 @@ def test_fetch_pages_uses_offset_and_stops() -> None:
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         rows = fetch_pages(client, page_size=2)
     assert rows == [{"id": 1}, {"id": 2}]
-    assert [call["$offset"] for call in calls] == [0, 2]
+    assert [call["$offset"] for call in calls] == ["0", "2"]
 
